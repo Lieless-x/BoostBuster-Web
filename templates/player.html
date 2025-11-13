@@ -1,0 +1,877 @@
+{% extends "base.html" %}
+
+{% block title %}{{ game_name }}#{{ tag_line }} - BoostBuster{% endblock %}
+
+{% block content %}
+<div class="profile-page">
+    <div class="container">
+        <!-- Profile Tabs -->
+        <div class="profile-tabs">
+            <button class="profile-tab active" data-tab="overview">
+                <span class="tab-icon">📊</span>
+                Overview
+            </button>
+            <button class="profile-tab" data-tab="live">
+                <span class="tab-icon">🔴</span>
+                Live Game
+                <span class="live-indicator" id="liveIndicator"></span>
+            </button>
+        </div>
+
+        <!-- OVERVIEW TAB -->
+        <div class="tab-content active" id="overviewTab">
+            <!-- Loading State -->
+            <div id="loadingState" class="loading-state">
+                <div class="spinner"></div>
+                <p>Analyzing {{ game_name }}#{{ tag_line }}...</p>
+                <div class="progress-container">
+                    <div class="progress-bar">
+                        <div class="progress-fill" id="profileProgressFill"></div>
+                    </div>
+                    <div class="progress-text">
+                        <span id="profileProgressPercent">0%</span>
+                        <span id="profileProgressStatus">Fetching player data...</span>
+                    </div>
+                </div>
+                <div class="countdown-timer">
+                    <span class="countdown-label">Estimated time remaining:</span>
+                    <span class="countdown-value" id="profileCountdown">~2 minutes</span>
+                </div>
+            </div>
+
+            <!-- Profile Content -->
+            <div id="profileContent" class="profile-content" style="display: none;">
+                <!-- Profile Header -->
+                <div class="profile-header">
+                    <div class="profile-header-left">
+                        <div class="profile-avatar">
+                            <img id="profileIcon" src="" alt="Profile Icon">
+                        </div>
+                        <div class="profile-info">
+                            <h1 class="profile-name" id="profileName"></h1>
+                            <div class="profile-meta">
+                                <span id="profileLevel"></span>
+                                <span class="separator">•</span>
+                                <span id="profileRegion"></span>
+                            </div>
+                            <div class="profile-rank" id="profileRank"></div>
+                        </div>
+                    </div>
+                    
+                    <div class="profile-header-right">
+                        <button id="refreshBtn" class="refresh-btn">
+                            <span class="refresh-icon">↻</span>
+                            Refresh Data
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Boost Analysis Card -->
+                <div class="boost-card" id="boostCard">
+                    <div class="boost-card-header">
+                        <h2 class="boost-card-title">Boost Analysis</h2>
+                        <div class="boost-verdict" id="boostVerdict"></div>
+                    </div>
+                    
+                    <div class="boost-score-section">
+                        <div class="boost-score-circle">
+                            <svg class="progress-ring" width="200" height="200">
+                                <circle class="progress-ring-circle-bg" cx="100" cy="100" r="90"></circle>
+                                <circle class="progress-ring-circle" id="progressCircle" cx="100" cy="100" r="90"></circle>
+                            </svg>
+                            <div class="boost-score-text">
+                                <div class="boost-score-value" id="boostScoreValue">0</div>
+                                <div class="boost-score-label">Boost Score</div>
+                            </div>
+                        </div>
+                        
+                        <div class="boost-indicators" id="boostIndicators"></div>
+                    </div>
+                    
+                    <div class="boost-stats-grid">
+                        <div class="boost-stat">
+                            <div class="boost-stat-label">Games Analyzed</div>
+                            <div class="boost-stat-value" id="gamesAnalyzed">0</div>
+                        </div>
+                        <div class="boost-stat">
+                            <div class="boost-stat-label">Win Rate</div>
+                            <div class="boost-stat-value" id="winRate">0%</div>
+                        </div>
+                        <div class="boost-stat">
+                            <div class="boost-stat-label">Total Games</div>
+                            <div class="boost-stat-value" id="totalGames">0</div>
+                        </div>
+                        <div class="boost-stat">
+                            <div class="boost-stat-label">Last Updated</div>
+                            <div class="boost-stat-value" id="lastUpdated">-</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Match History -->
+                <div class="match-history-section">
+                    <h2 class="section-title">Recent Match History</h2>
+                    <div class="match-history" id="matchHistory"></div>
+                </div>
+            </div>
+
+            <!-- Error State -->
+            <div id="errorState" class="error-state" style="display: none;">
+                <div class="error-icon">❌</div>
+                <h2>Player Not Found</h2>
+                <p>We couldn't find a player with that name. Please check the spelling and try again.</p>
+                <a href="/" class="back-btn">← Back to Home</a>
+            </div>
+        </div>
+
+        <!-- LIVE GAME TAB -->
+        <div class="tab-content" id="liveTab">
+            <div class="live-game-container">
+                <div id="liveLoading" class="loading-state">
+                    <div class="spinner"></div>
+                    <p>Checking for live game...</p>
+                    <div class="progress-container" id="liveProgressContainer" style="display: none;">
+                        <div class="progress-bar">
+                            <div class="progress-fill" id="liveProgressFill"></div>
+                        </div>
+                        <div class="progress-text">
+                            <span id="liveProgressPercent">0%</span>
+                            <span id="liveProgressStatus">Loading players...</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="liveNotInGame" class="not-in-game-state" style="display: none;">
+                    <div class="not-in-game-icon">💤</div>
+                    <h2>Not Currently In Game</h2>
+                    <p>{{ game_name }}#{{ tag_line }} is not in a live game right now.</p>
+                    <button class="refresh-live-btn" onclick="loadLiveGame()">
+                        <span class="refresh-icon">↻</span>
+                        Check Again
+                    </button>
+                </div>
+
+                <div id="liveGameContent" class="live-game-content" style="display: none;">
+                    <!-- Game Info Header -->
+                    <div class="live-game-header">
+                        <div class="live-indicator-big">🔴 LIVE</div>
+                        <div class="game-mode" id="gameMode">Ranked Solo</div>
+                        <div class="game-duration" id="gameDuration">00:00</div>
+                        <button class="refresh-live-btn" onclick="loadLiveGame()">
+                            <span class="refresh-icon">↻</span>
+                            Refresh
+                        </button>
+                    </div>
+
+                    <!-- Bans -->
+                    <div class="bans-section">
+                        <div class="team-bans blue-team">
+                            <div class="bans-label">Blue Team Bans</div>
+                            <div class="bans-champions" id="blueBans"></div>
+                        </div>
+                        <div class="team-bans red-team">
+                            <div class="bans-label">Red Team Bans</div>
+                            <div class="bans-champions" id="redBans"></div>
+                        </div>
+                    </div>
+
+                    <!-- Teams -->
+                    <div class="teams-container">
+                        <!-- Blue Team -->
+                        <div class="team-section blue-team-section">
+                            <div class="team-header blue-team">
+                                <h3>Blue Team</h3>
+                            </div>
+                            <div class="team-players" id="blueTeam"></div>
+                        </div>
+
+                        <!-- Red Team -->
+                        <div class="team-section red-team-section">
+                            <div class="team-header red-team">
+                                <h3>Red Team</h3>
+                            </div>
+                            <div class="team-players" id="redTeam"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const gameName = "{{ game_name }}";
+const tagLine = "{{ tag_line }}";
+let currentTab = 'overview';
+
+// Tab Switching
+document.querySelectorAll('.profile-tab').forEach(tab => {
+    tab.addEventListener('click', function() {
+        const tabName = this.dataset.tab;
+        switchTab(tabName);
+    });
+});
+
+function switchTab(tabName) {
+    currentTab = tabName;
+    
+    // Update tab buttons
+    document.querySelectorAll('.profile-tab').forEach(tab => {
+        tab.classList.toggle('active', tab.dataset.tab === tabName);
+    });
+    
+    // Update tab content
+    document.querySelectorAll('.tab-content').forEach(content => {
+        content.classList.toggle('active', content.id === tabName + 'Tab');
+    });
+    
+    // Load data for the tab
+    if (tabName === 'live') {
+        loadLiveGame();
+    }
+}
+
+// Overview Tab Functions
+let profileLoadStartTime = null;
+let profileCountdownInterval = null;
+
+async function loadPlayerData(refresh = false) {
+    const loadingState = document.getElementById('loadingState');
+    const profileContent = document.getElementById('profileContent');
+    const errorState = document.getElementById('errorState');
+    
+    loadingState.style.display = 'block';
+    profileContent.style.display = 'none';
+    errorState.style.display = 'none';
+    
+    // Start progress tracking
+    profileLoadStartTime = Date.now();
+    startProfileProgress();
+    startProfileCountdown(120); // Est. 2 minutes for 100 games
+    
+    try {
+        const url = `/api/player/${gameName}/${tagLine}${refresh ? '?refresh=true' : ''}`;
+        const response = await fetch(url);
+        const data = await response.json();
+        
+        if (data.success) {
+            stopProfileProgress();
+            renderProfile(data.player);
+            loadingState.style.display = 'none';
+            profileContent.style.display = 'block';
+        } else {
+            throw new Error(data.error);
+        }
+    } catch (error) {
+        stopProfileProgress();
+        loadingState.style.display = 'none';
+        errorState.style.display = 'block';
+    }
+}
+
+function startProfileProgress() {
+    const fill = document.getElementById('profileProgressFill');
+    const percent = document.getElementById('profileProgressPercent');
+    const status = document.getElementById('profileProgressStatus');
+    
+    let progress = 0;
+    const interval = setInterval(() => {
+        progress += 0.5;
+        if (progress >= 95) {
+            clearInterval(interval);
+            progress = 95;
+        }
+        
+        fill.style.width = progress + '%';
+        percent.textContent = Math.floor(progress) + '%';
+        
+        // Update status based on progress
+        if (progress < 10) {
+            status.textContent = 'Fetching player data...';
+        } else if (progress < 30) {
+            status.textContent = 'Fetching match history...';
+        } else if (progress < 80) {
+            status.textContent = 'Analyzing matches...';
+        } else {
+            status.textContent = 'Almost done...';
+        }
+    }, 1000); // Update every second
+}
+
+function stopProfileProgress() {
+    const fill = document.getElementById('profileProgressFill');
+    const percent = document.getElementById('profileProgressPercent');
+    const status = document.getElementById('profileProgressStatus');
+    
+    fill.style.width = '100%';
+    percent.textContent = '100%';
+    status.textContent = 'Complete!';
+    
+    if (profileCountdownInterval) {
+        clearInterval(profileCountdownInterval);
+    }
+}
+
+function startProfileCountdown(seconds) {
+    if (profileCountdownInterval) {
+        clearInterval(profileCountdownInterval);
+    }
+    
+    let remaining = seconds;
+    const countdown = document.getElementById('profileCountdown');
+    
+    profileCountdownInterval = setInterval(() => {
+        remaining--;
+        if (remaining <= 0) {
+            clearInterval(profileCountdownInterval);
+            countdown.textContent = 'Finishing up...';
+            return;
+        }
+        
+        const mins = Math.floor(remaining / 60);
+        const secs = remaining % 60;
+        countdown.textContent = `~${mins}:${String(secs).padStart(2, '0')}`;
+    }, 1000);
+}
+
+function renderProfile(player) {
+    // Profile Header
+    document.getElementById('profileIcon').src = 
+        `https://ddragon.leagueoflegends.com/cdn/14.23.1/img/profileicon/${player.profile_icon_id || 29}.png`;
+    document.getElementById('profileName').textContent = player.full_name;
+    document.getElementById('profileLevel').textContent = `Level ${player.summoner_level}`;
+    document.getElementById('profileRegion').textContent = player.region;
+    
+    const rankText = player.tier 
+        ? `${player.tier} ${player.rank} - ${player.league_points} LP`
+        : 'Unranked';
+    document.getElementById('profileRank').textContent = rankText;
+    
+    // Boost Score
+    const score = player.boost_score;
+    document.getElementById('boostScoreValue').textContent = score;
+    
+    const verdict = score < 30 ? '✅ Likely Clean' : 
+                    score < 60 ? '⚠️ Suspicious' : 
+                    '🚨 Likely Boosted';
+    const verdictClass = score < 30 ? 'clean' : score < 60 ? 'suspicious' : 'boosted';
+    document.getElementById('boostVerdict').textContent = verdict;
+    document.getElementById('boostVerdict').className = `boost-verdict ${verdictClass}`;
+    
+    // Boost card color
+    document.getElementById('boostCard').className = `boost-card ${verdictClass}`;
+    
+    // Progress circle
+    const circle = document.getElementById('progressCircle');
+    const radius = circle.r.baseVal.value;
+    const circumference = radius * 2 * Math.PI;
+    const offset = circumference - (score / 100) * circumference;
+    
+    circle.style.strokeDasharray = `${circumference} ${circumference}`;
+    circle.style.strokeDashoffset = offset;
+    
+    // Indicators with colored bars (filter out hybrid score)
+    const indicatorsHtml = player.boost_indicators
+        .filter(indicator => !indicator.toLowerCase().includes('hybrid score'))
+        .map((indicator, index) => {
+        const percentMatch = indicator.match(/\((\d+\.?\d*)%\)/);
+        const percent = percentMatch ? parseFloat(percentMatch[1]) : 50;
+        let severityClass = 'low';
+        if (percent >= 60) severityClass = 'high';
+        else if (percent >= 30) severityClass = 'medium';
+        return `<div class="indicator-bar ${severityClass}" data-percent="${percent}">
+            <div class="indicator-bar-content">
+                <span class="indicator-text">${indicator}</span>
+                <span class="indicator-percentage">${Math.round(percent)}%</span>
+            </div>
+        </div>`;
+    }).join('');
+    document.getElementById('boostIndicators').innerHTML = indicatorsHtml || 
+        '<div class="indicator-bar low"><div class="indicator-bar-content"><span class="indicator-text">No significant indicators detected</span></div></div>';
+    setTimeout(() => {
+        document.querySelectorAll('.indicator-bar').forEach(bar => {
+            const percent = bar.getAttribute('data-percent') || 0;
+            bar.style.setProperty('--bar-percent', percent);
+        });
+    }, 100);
+    
+    // Stats
+    document.getElementById('gamesAnalyzed').textContent = player.total_games_analyzed;
+    document.getElementById('winRate').textContent = `${player.winrate}%`;
+    document.getElementById('totalGames').textContent = `${player.wins}W ${player.losses}L`;
+    
+    const lastUpdated = new Date(player.last_updated);
+    const timeAgo = getTimeAgo(lastUpdated);
+    document.getElementById('lastUpdated').textContent = timeAgo;
+    
+    // Match History
+    renderMatchHistory(player.matches);
+}
+
+function renderMatchHistory(matches) {
+    const container = document.getElementById('matchHistory');
+    
+    if (!matches || matches.length === 0) {
+        container.innerHTML = '<div class="empty-state">No match history available</div>';
+        return;
+    }
+    
+    const html = matches.slice(0, 20).map(match => {
+        const winClass = match.win ? 'win' : 'loss';
+        const gameDate = new Date(match.game_creation);
+        const timeAgo = getTimeAgo(gameDate);
+        
+        return `
+            <div class="match-card ${winClass}">
+                <div class="match-result">${match.win ? 'Victory' : 'Defeat'}</div>
+                <div class="match-champion">
+                    <img src="https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/${match.champion_name}.png" 
+                         alt="${match.champion_name}"
+                         class="champion-icon">
+                    <span class="champion-name">${match.champion_name}</span>
+                </div>
+                <div class="match-kda">
+                    <div class="kda-values">${match.kda_string}</div>
+                    <div class="kda-ratio">${match.kda} KDA</div>
+                </div>
+                <div class="match-stats">
+                    <div class="stat-item">
+                        <span class="stat-label">CS</span>
+                        <span class="stat-value">${match.cs}</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Vision</span>
+                        <span class="stat-value">${match.vision_score}</span>
+                    </div>
+                    <div class="stat-item">
+                        <span class="stat-label">Damage</span>
+                        <span class="stat-value">${formatNumber(match.total_damage)}</span>
+                    </div>
+                </div>
+                <div class="match-time">${timeAgo}</div>
+            </div>
+        `;
+    }).join('');
+    
+    container.innerHTML = html;
+}
+
+// Live Game Functions
+let liveGameData = null;
+let loadingPlayerIndex = 0;
+let cachedGameId = null;  // Cache the current game ID
+let analyzedPlayers = {};  // Cache analyzed player data
+
+async function loadLiveGame() {
+    const liveLoading = document.getElementById('liveLoading');
+    const liveNotInGame = document.getElementById('liveNotInGame');
+    const liveGameContent = document.getElementById('liveGameContent');
+    const liveIndicator = document.getElementById('liveIndicator');
+    
+    liveLoading.style.display = 'block';
+    liveNotInGame.style.display = 'none';
+    liveGameContent.style.display = 'none';
+    loadingPlayerIndex = 0;
+    
+    try {
+        // First, get basic game info
+        const response = await fetch(`/api/live-game/${gameName}/${tagLine}`);
+        const data = await response.json();
+        
+        if (data.in_game) {
+            // Check if it's the same game we already loaded
+            if (cachedGameId && cachedGameId === data.game_id && Object.keys(analyzedPlayers).length > 0) {
+                console.log('[LIVE] Same game detected, using cached data');
+                // Restore cached data
+                liveGameData = data;
+                renderLiveGameStructure(data);
+                liveLoading.style.display = 'none';
+                liveGameContent.style.display = 'block';
+                liveIndicator.style.display = 'block';
+                liveIndicator.classList.add('active');
+                
+                // Restore analyzed players from cache
+                Object.keys(analyzedPlayers).forEach(idx => {
+                    updatePlayerCard(parseInt(idx), analyzedPlayers[idx]);
+                });
+                return;
+            }
+            
+            // New game - clear cache and start fresh
+            cachedGameId = data.game_id;
+            analyzedPlayers = {};
+            
+            liveGameData = data;
+            renderLiveGameStructure(data);
+            liveLoading.style.display = 'none';
+            liveGameContent.style.display = 'block';
+            liveIndicator.style.display = 'block';
+            liveIndicator.classList.add('active');
+            
+            // Now load players one by one
+            await loadPlayersProgressively();
+        } else {
+            // Not in game - clear cache
+            cachedGameId = null;
+            analyzedPlayers = {};
+            liveLoading.style.display = 'none';
+            liveNotInGame.style.display = 'block';
+            liveIndicator.style.display = 'none';
+            // Stop timer if running
+            if (gameTimerInterval) {
+                clearInterval(gameTimerInterval);
+            }
+        }
+    } catch (error) {
+        console.error('Error loading live game:', error);
+        cachedGameId = null;
+        analyzedPlayers = {};
+        liveLoading.style.display = 'none';
+        liveNotInGame.style.display = 'block';
+        liveIndicator.style.display = 'none';
+    }
+}
+
+function renderLiveGameStructure(data) {
+    // Game Mode - show proper name
+    const gameMode = data.game_mode === 'CLASSIC' ? 'Ranked Solo/Duo' : data.game_mode;
+    document.getElementById('gameMode').textContent = gameMode;
+    
+    // Start game duration timer
+    startGameTimer(data.game_length || 0);
+    
+    // Bans
+    const blueBans = data.banned_champions.filter(b => b.teamId === 100);
+    const redBans = data.banned_champions.filter(b => b.teamId === 200);
+    
+    document.getElementById('blueBans').innerHTML = blueBans.map(ban => 
+        ban.championId > 0 ? `<img src="https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/${getChampionById(ban.championId)}.png" 
+             class="ban-champion" alt="Ban">` : ''
+    ).join('');
+    
+    document.getElementById('redBans').innerHTML = redBans.map(ban => 
+        ban.championId > 0 ? `<img src="https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/${getChampionById(ban.championId)}.png" 
+             class="ban-champion" alt="Ban">` : ''
+    ).join('');
+    
+    // Teams - show loading placeholders (use player.index from backend)
+    const bluePlayers = data.players.filter(p => p.team_id === 100);
+    const redPlayers = data.players.filter(p => p.team_id === 200);
+    
+    document.getElementById('blueTeam').innerHTML = bluePlayers.map(p => renderLoadingPlayer(p, p.index)).join('');
+    document.getElementById('redTeam').innerHTML = redPlayers.map(p => renderLoadingPlayer(p, p.index)).join('');
+}
+
+let gameTimerInterval = null;
+
+function startGameTimer(initialSeconds) {
+    // Clear any existing timer
+    if (gameTimerInterval) {
+        clearInterval(gameTimerInterval);
+    }
+    
+    let currentSeconds = initialSeconds;
+    
+    // Update immediately
+    updateGameDuration(currentSeconds);
+    
+    // Update every second
+    gameTimerInterval = setInterval(() => {
+        currentSeconds++;
+        updateGameDuration(currentSeconds);
+    }, 1000);
+}
+
+function updateGameDuration(seconds) {
+    const minutes = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    const formatted = `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    document.getElementById('gameDuration').textContent = formatted;
+}
+
+function renderLoadingPlayer(player, globalIndex) {
+    const highlightClass = player.is_searched_player ? 'searched-player' : '';
+    
+    return `
+        <div class="live-player ${highlightClass}" id="player-${globalIndex}">
+            <div class="player-champion">
+                <img src="https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/${getChampionById(player.champion_id)}.png" 
+                     class="champion-portrait" alt="Champion">
+                <div class="summoner-spells">
+                    <img src="https://ddragon.leagueoflegends.com/cdn/14.23.1/img/spell/${getSummonerSpellById(player.summoner1_id)}.png" class="spell-icon">
+                    <img src="https://ddragon.leagueoflegends.com/cdn/14.23.1/img/spell/${getSummonerSpellById(player.summoner2_id)}.png" class="spell-icon">
+                </div>
+            </div>
+            <div class="player-info">
+                <div class="player-name-link loading">
+                    <span class="loading-spinner">⏳</span>
+                    Analyzing...
+                </div>
+                <div class="player-loading-text">Fetching games...</div>
+            </div>
+            <div class="player-score-column">
+                <div class="player-boost-score loading">--</div>
+                <div class="loading-status">
+                    <div class="loading-bar-mini"></div>
+                    <div style="font-size: 0.7rem; color: var(--gray); margin-top: 4px; text-align: center;">
+                        Analyzing
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+}
+
+async function loadPlayersProgressively() {
+    const players = liveGameData.players;
+    const progressContainer = document.getElementById('liveProgressContainer');
+    const fill = document.getElementById('liveProgressFill');
+    const percent = document.getElementById('liveProgressPercent');
+    const status = document.getElementById('liveProgressStatus');
+    
+    // Show progress bar
+    progressContainer.style.display = 'block';
+    
+    for (let i = 0; i < players.length; i++) {
+        const player = players[i];
+        const playerIndex = player.index; // Use the index from backend (already sorted by role)
+        
+        try {
+            // Update progress
+            const progress = Math.floor((i / players.length) * 100);
+            fill.style.width = progress + '%';
+            percent.textContent = progress + '%';
+            status.textContent = `Loading player ${i + 1}/${players.length}...`;
+            
+            // Show which player is being analyzed
+            updatePlayerLoadingStatus(playerIndex, `Analyzing (${i + 1}/${players.length})...`);
+            
+            const response = await fetch(`/api/live-game-player/${gameName}/${tagLine}/${playerIndex}`);
+            const data = await response.json();
+            
+            if (data.success) {
+                // Replace loading placeholder with actual data
+                updatePlayerCard(playerIndex, data.player);
+            } else {
+                // Show error
+                updatePlayerError(playerIndex, 'Analysis failed');
+            }
+            
+            // Update progress after successful load
+            const newProgress = Math.floor(((i + 1) / players.length) * 100);
+            fill.style.width = newProgress + '%';
+            percent.textContent = newProgress + '%';
+            
+            // Small delay to avoid rate limits (handled by backend now)
+            await new Promise(resolve => setTimeout(resolve, 300));
+            
+        } catch (error) {
+            console.error(`Error loading player ${playerIndex}:`, error);
+            updatePlayerError(playerIndex, 'Error loading data');
+        }
+    }
+    
+    // Complete
+    fill.style.width = '100%';
+    percent.textContent = '100%';
+    status.textContent = 'All players loaded!';
+    
+    // Hide progress bar after 2 seconds
+    setTimeout(() => {
+        progressContainer.style.display = 'none';
+    }, 2000);
+}
+
+function updatePlayerLoadingStatus(index, status) {
+    const playerElement = document.getElementById(`player-${index}`);
+    if (playerElement) {
+        const loadingText = playerElement.querySelector('.player-loading-text');
+        if (loadingText) {
+            loadingText.textContent = status;
+        }
+    }
+}
+
+function updatePlayerCard(index, player) {
+    const playerElement = document.getElementById(`player-${index}`);
+    if (!playerElement) return;
+    
+    analyzedPlayers[index] = player;
+    const highlightClass = player.is_searched_player ? 'searched-player' : '';
+    
+    if (player.streamer_mode) {
+        playerElement.className = `live-player ${highlightClass}`;
+        playerElement.innerHTML = `
+            <div class="player-champion">
+                <img src="https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/${getChampionById(player.champion_id)}.png" 
+                     class="champion-portrait" alt="Champion">
+                <div class="summoner-spells">
+                    <img src="https://ddragon.leagueoflegends.com/cdn/14.23.1/img/spell/${getSummonerSpellById(player.summoner1_id)}.png" class="spell-icon">
+                    <img src="https://ddragon.leagueoflegends.com/cdn/14.23.1/img/spell/${getSummonerSpellById(player.summoner2_id)}.png" class="spell-icon">
+                </div>
+            </div>
+            <div class="player-info">
+                <div class="player-name-link streamer">🔒 Streamer Mode</div>
+                <div class="player-rank">Hidden</div>
+            </div>
+            <div class="player-score-column">
+                <div class="player-boost-score clean">--</div>
+                <div style="font-size: 0.7rem; color: var(--gray); text-align: center;">Hidden</div>
+            </div>
+        `;
+        return;
+    }
+    
+    const scoreClass = player.boost_score < 30 ? 'clean' : player.boost_score < 60 ? 'suspicious' : 'boosted';
+    const top3 = player.boost_indicators && player.boost_indicators.length > 0 
+        ? player.boost_indicators.filter(ind => !ind.toLowerCase().includes('hybrid score')).slice(0, 3)
+        : ['Clean'];
+    
+    const formatIndicator = (indicator) => {
+        return indicator
+            .replace('Winrate spike', 'WR spike')
+            .replace('Champion pool shift', 'Champ shift')
+            .replace('Role changes frequently', 'Role changes')
+            .replace('Duo win streak', 'Duo streak')
+            .replace('AI analysis:', 'AI:')
+            .replace('Hybrid score', 'Hybrid')
+            .substring(0, 25);
+    };
+    
+    playerElement.className = `live-player ${highlightClass}`;
+    playerElement.innerHTML = `
+        <div class="player-champion">
+            <img src="https://ddragon.leagueoflegends.com/cdn/14.23.1/img/champion/${getChampionById(player.champion_id)}.png" 
+                 class="champion-portrait" alt="Champion">
+            <div class="summoner-spells">
+                <img src="https://ddragon.leagueoflegends.com/cdn/14.23.1/img/spell/${getSummonerSpellById(player.summoner1_id)}.png" class="spell-icon">
+                <img src="https://ddragon.leagueoflegends.com/cdn/14.23.1/img/spell/${getSummonerSpellById(player.summoner2_id)}.png" class="spell-icon">
+            </div>
+        </div>
+        <div class="player-info">
+            <a href="/player/${player.game_name}/${player.tag_line}" class="player-name-link" title="${player.game_name}#${player.tag_line}">
+                ${player.game_name}#${player.tag_line}
+            </a>
+            <div class="player-rank">${player.tier || 'Unranked'} ${player.rank || ''} ${player.lp ? '• ' + player.lp + ' LP' : ''}</div>
+            <div class="player-wr">${player.wins || 0}W ${player.losses || 0}L (${player.winrate || 0}%)</div>
+        </div>
+        <div class="player-score-column">
+            <div class="player-boost-score ${scoreClass}">${player.boost_score}</div>
+            <div class="indicator-mini-list">
+                ${top3.map(ind => `<div class="indicator-mini">${formatIndicator(ind)}</div>`).join('')}
+            </div>
+        </div>
+    `;
+}
+
+function updatePlayerError(index, errorMsg) {
+    const playerElement = document.getElementById(`player-${index}`);
+    if (!playerElement) return;
+    
+    const infoDiv = playerElement.querySelector('.player-info');
+    if (infoDiv) {
+        infoDiv.innerHTML = `
+            <div class="player-name-link error">
+                ❌ ${errorMsg}
+            </div>
+        `;
+    }
+}
+
+function renderLiveGame(data) {
+    // This function is kept for compatibility but not used anymore
+    renderLiveGameStructure(data);
+}
+
+// Helper functions
+function getTimeAgo(date) {
+    const seconds = Math.floor((new Date() - date) / 1000);
+    
+    const intervals = {
+        year: 31536000,
+        month: 2592000,
+        week: 604800,
+        day: 86400,
+        hour: 3600,
+        minute: 60
+    };
+    
+    for (const [unit, secondsInUnit] of Object.entries(intervals)) {
+        const interval = Math.floor(seconds / secondsInUnit);
+        if (interval >= 1) {
+            return `${interval} ${unit}${interval !== 1 ? 's' : ''} ago`;
+        }
+    }
+    
+    return 'Just now';
+}
+
+function formatNumber(num) {
+    if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+    if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+    return num.toString();
+}
+
+// Champion/Spell mappings (simplified - you'd want a complete mapping)
+function getChampionById(id) {
+    const champs = {1: 'Annie', 2: 'Olaf', 3: 'Galio', 4: 'TwistedFate', 5: 'XinZhao', 
+                    6: 'Urgot', 7: 'LeBlanc', 8: 'Vladimir', 9: 'Fiddlesticks', 10: 'Kayle',
+                    11: 'MasterYi', 12: 'Alistar', 13: 'Ryze', 14: 'Sion', 15: 'Sivir',
+                    16: 'Soraka', 17: 'Teemo', 18: 'Tristana', 19: 'Warwick', 20: 'Nunu',
+                    21: 'MissFortune', 22: 'Ashe', 23: 'Tryndamere', 24: 'Jax', 25: 'Morgana',
+                    26: 'Zilean', 27: 'Singed', 28: 'Evelynn', 29: 'Twitch', 30: 'Karthus',
+                    31: 'Chogath', 32: 'Amumu', 33: 'Rammus', 34: 'Anivia', 35: 'Shaco',
+                    36: 'DrMundo', 37: 'Sona', 38: 'Kassadin', 39: 'Irelia', 40: 'Janna',
+                    41: 'Gangplank', 42: 'Corki', 43: 'Karma', 44: 'Taric', 45: 'Veigar',
+                    48: 'Trundle', 50: 'Swain', 51: 'Caitlyn', 53: 'Blitzcrank', 54: 'Malphite',
+                    55: 'Katarina', 56: 'Nocturne', 57: 'Maokai', 58: 'Renekton', 59: 'JarvanIV',
+                    60: 'Elise', 61: 'Orianna', 62: 'Wukong', 63: 'Brand', 64: 'LeeSin',
+                    67: 'Vayne', 68: 'Rumble', 69: 'Cassiopeia', 72: 'Skarner', 74: 'Heimerdinger',
+                    75: 'Nasus', 76: 'Nidalee', 77: 'Udyr', 78: 'Poppy', 79: 'Gragas',
+                    80: 'Pantheon', 81: 'Ezreal', 82: 'Mordekaiser', 83: 'Yorick', 84: 'Akali',
+                    85: 'Kennen', 86: 'Garen', 89: 'Leona', 90: 'Malzahar', 91: 'Talon',
+                    92: 'Riven', 96: 'KogMaw', 98: 'Shen', 99: 'Lux', 101: 'Xerath',
+                    102: 'Shyvana', 103: 'Ahri', 104: 'Graves', 105: 'Fizz', 106: 'Volibear',
+                    107: 'Rengar', 110: 'Varus', 111: 'Nautilus', 112: 'Viktor', 113: 'Sejuani',
+                    114: 'Fiora', 115: 'Ziggs', 117: 'Lulu', 119: 'Draven', 120: 'Hecarim',
+                    121: 'Khazix', 122: 'Darius', 126: 'Jayce', 127: 'Lissandra', 131: 'Diana',
+                    133: 'Quinn', 134: 'Syndra', 136: 'AurelionSol', 141: 'Kayn', 142: 'Zoe',
+                    143: 'Zyra', 145: 'Kaisa', 147: 'Seraphine', 150: 'Gnar', 154: 'Zac',
+                    157: 'Yasuo', 161: 'Velkoz', 163: 'Taliyah', 164: 'Camille', 166: 'Akshan',
+                    200: 'Belveth', 201: 'Braum', 202: 'Jhin', 203: 'Kindred', 221: 'Zeri',
+                    222: 'Jinx', 223: 'TahmKench', 234: 'Viego', 235: 'Senna', 236: 'Lucian',
+                    238: 'Zed', 240: 'Kled', 245: 'Ekko', 246: 'Qiyana', 254: 'Vi',
+                    266: 'Aatrox', 267: 'Nami', 268: 'Azir', 350: 'Yuumi', 360: 'Samira',
+                    412: 'Thresh', 420: 'Illaoi', 421: 'RekSai', 427: 'Ivern', 429: 'Kalista',
+                    432: 'Bard', 497: 'Rakan', 498: 'Xayah', 516: 'Ornn', 517: 'Sylas',
+                    518: 'Neeko', 523: 'Aphelios', 526: 'Rell', 555: 'Pyke', 711: 'Vex',
+                    777: 'Yone', 875: 'Sett', 876: 'Lillia', 887: 'Gwen', 888: 'Renata',
+                    895: 'Nilah', 897: 'KSante', 901: 'Smolder', 902: 'Milio', 910: 'Hwei',
+                    950: 'Naafiri'};
+    return champs[id] || 'Unknown';
+}
+
+function getSummonerSpellById(id) {
+    const spells = {1: 'SummonerBoost', 3: 'SummonerExhaust', 4: 'SummonerFlash', 
+                    6: 'SummonerHaste', 7: 'SummonerHeal', 11: 'SummonerSmite', 
+                    12: 'SummonerTeleport', 13: 'SummonerMana', 14: 'SummonerDot', 
+                    21: 'SummonerBarrier', 32: 'SummonerSnowball'};
+    return spells[id] || 'SummonerFlash';
+}
+
+// Refresh button
+document.getElementById('refreshBtn').addEventListener('click', function() {
+    this.disabled = true;
+    this.innerHTML = '<span class="refresh-icon spinning">↻</span> Refreshing...';
+    loadPlayerData(true).then(() => {
+        this.disabled = false;
+        this.innerHTML = '<span class="refresh-icon">↻</span> Refresh Data';
+    });
+});
+
+// Load initial data
+loadPlayerData();
+</script>
+{% endblock %}

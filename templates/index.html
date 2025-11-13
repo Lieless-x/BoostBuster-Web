@@ -1,0 +1,248 @@
+{% extends "base.html" %}
+
+{% block content %}
+<!-- Hero Section -->
+<section class="hero">
+    <div class="container hero-container">
+        <div class="hero-content">
+            <h1 class="hero-title">Detect Boosted Accounts</h1>
+            <p class="hero-subtitle">Advanced pattern analysis for League of Legends ranked players</p>
+            
+            <div class="search-box">
+                <input 
+                    type="text" 
+                    id="searchInput" 
+                    class="search-input" 
+                    placeholder="Enter Summoner Name (e.g., Faker#KR1)"
+                    autocomplete="off"
+                >
+                <button id="searchBtn" class="search-btn">
+                    <span class="search-btn-text">Analyze</span>
+                    <span class="search-btn-icon">→</span>
+                </button>
+            </div>
+            
+            <div class="search-error" id="searchError"></div>
+            
+            <div class="hero-stats">
+                <div class="stat-item">
+                    <div class="stat-value" id="totalScans">0</div>
+                    <div class="stat-label">Total Scans</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="totalPlayers">0</div>
+                    <div class="stat-label">Players Tracked</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="avgBoostScore">0%</div>
+                    <div class="stat-label">Avg Boost Score</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Features Section -->
+<section class="features">
+    <div class="container">
+        <h2 class="section-title">How It Works</h2>
+        
+        <div class="features-grid">
+            <div class="feature-card">
+                <div class="feature-icon">📊</div>
+                <h3 class="feature-title">Multi-Factor Analysis</h3>
+                <p class="feature-desc">Analyzes 7 different indicators including duo patterns, champion pool changes, and KDA variance</p>
+            </div>
+            
+            <div class="feature-card">
+                <div class="feature-icon">🎯</div>
+                <h3 class="feature-title">Accurate Scoring</h3>
+                <p class="feature-desc">Weighted algorithm provides a 0-100 boost score with detailed breakdown</p>
+            </div>
+            
+            <div class="feature-card">
+                <div class="feature-icon">⚡</div>
+                <h3 class="feature-title">Fast & Cached</h3>
+                <p class="feature-desc">Results cached for 7 days. Instant lookup for previously analyzed players</p>
+            </div>
+            
+            <div class="feature-card">
+                <div class="feature-icon">🌍</div>
+                <h3 class="feature-title">All Regions</h3>
+                <p class="feature-desc">Supports all League of Legends regions worldwide</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Top Boosted Section -->
+<section class="top-boosted">
+    <div class="container">
+        <div class="section-header">
+            <h2 class="section-title">Most Boosted Players</h2>
+            <a href="/leaderboard" class="view-all-link">View All →</a>
+        </div>
+        
+        <div class="region-tabs">
+            <button class="region-tab active" data-region="global">Global</button>
+            <button class="region-tab" data-region="euw1">EUW</button>
+            <button class="region-tab" data-region="na1">NA</button>
+            <button class="region-tab" data-region="kr">KR</button>
+            <button class="region-tab" data-region="eun1">EUNE</button>
+        </div>
+        
+        <div class="leaderboard-preview" id="leaderboardPreview">
+            <div class="loading">Loading leaderboard...</div>
+        </div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+// Search functionality
+document.getElementById('searchBtn').addEventListener('click', performSearch);
+document.getElementById('searchInput').addEventListener('keypress', function(e) {
+    if (e.key === 'Enter') performSearch();
+});
+
+async function performSearch() {
+    const input = document.getElementById('searchInput');
+    const error = document.getElementById('searchError');
+    const username = input.value.trim();
+    
+    error.textContent = '';
+    
+    if (!username) {
+        error.textContent = 'Please enter a summoner name';
+        return;
+    }
+    
+    if (!username.includes('#')) {
+        error.textContent = 'Invalid format. Use: Username#TAG';
+        return;
+    }
+    
+    const [gameName, tagLine] = username.split('#');
+    window.location.href = `/player/${gameName}/${tagLine}`;
+}
+
+// Load leaderboard preview
+let currentRegion = 'global';
+
+async function loadLeaderboard(region = 'global') {
+    const preview = document.getElementById('leaderboardPreview');
+    preview.innerHTML = '<div class="loading">Loading...</div>';
+    
+    try {
+        const endpoint = region === 'global' 
+            ? '/api/leaderboard/global?limit=10'
+            : `/api/leaderboard/${region}?limit=10`;
+        
+        const response = await fetch(endpoint);
+        const data = await response.json();
+        
+        if (data.success) {
+            renderLeaderboard(data.players);
+        } else {
+            preview.innerHTML = '<div class="error">Failed to load leaderboard</div>';
+        }
+    } catch (error) {
+        preview.innerHTML = '<div class="error">Error loading leaderboard</div>';
+    }
+}
+
+function renderLeaderboard(players) {
+    const preview = document.getElementById('leaderboardPreview');
+    
+    if (!players || players.length === 0) {
+        preview.innerHTML = '<div class="empty-state">No players analyzed in this region yet. Be the first!</div>';
+        return;
+    }
+    
+    const html = `
+        <div class="leaderboard-list">
+            ${players.map((player, index) => `
+                <a href="/player/${player.game_name}/${player.tag_line}" class="leaderboard-item">
+                    <div class="rank-badge rank-${index + 1}">#${index + 1}</div>
+                    <div class="player-info">
+                        <div class="player-name">${player.game_name}#${player.tag_line}</div>
+                        <div class="player-rank">${player.tier || 'Unranked'} ${player.rank || ''} - ${player.region}</div>
+                    </div>
+                    <div class="boost-score score-${getScoreClass(player.boost_score)}">
+                        ${player.boost_score}
+                    </div>
+                </a>
+            `).join('')}
+        </div>
+    `;
+    
+    preview.innerHTML = html;
+}
+
+function getScoreClass(score) {
+    if (score < 30) return 'low';
+    if (score < 60) return 'medium';
+    return 'high';
+}
+
+// Region tabs
+document.querySelectorAll('.region-tab').forEach(tab => {
+    tab.addEventListener('click', function() {
+        document.querySelectorAll('.region-tab').forEach(t => t.classList.remove('active'));
+        this.classList.add('active');
+        currentRegion = this.dataset.region;
+        loadLeaderboard(currentRegion);
+    });
+});
+
+// Load initial leaderboard
+loadLeaderboard('global');
+
+// Load global stats
+async function loadGlobalStats() {
+    console.log('[STATS] Loading global stats...');
+    try {
+        const response = await fetch('/api/stats/global');
+        console.log('[STATS] Response status:', response.status);
+        
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        
+        const data = await response.json();
+        console.log('[STATS] Data received:', data);
+        
+        if (data.success) {
+            const totalScans = data.total_scans || 0;
+            const totalPlayers = data.total_players || 0;
+            const avgBoostScore = data.avg_boost_score || 0;
+            
+            document.getElementById('totalScans').textContent = totalScans.toLocaleString();
+            document.getElementById('totalPlayers').textContent = totalPlayers.toLocaleString();
+            document.getElementById('avgBoostScore').textContent = avgBoostScore.toFixed(1) + '%';
+            
+            console.log('[STATS] ✓ Stats updated!');
+        } else {
+            console.error('[STATS] API returned success: false');
+        }
+    } catch (error) {
+        console.error('[STATS] Error loading stats:', error);
+        // Set to 0 on error
+        document.getElementById('totalScans').textContent = '0';
+        document.getElementById('totalPlayers').textContent = '0';
+        document.getElementById('avgBoostScore').textContent = '0%';
+    }
+}
+
+// Load stats on page load
+console.log('[INIT] Page loaded, loading stats...');
+loadGlobalStats();
+
+// Refresh stats every 30 seconds
+setInterval(function() {
+    console.log('[STATS] Auto-refreshing stats...');
+    loadGlobalStats();
+}, 30000);
+</script>
+{% endblock %}

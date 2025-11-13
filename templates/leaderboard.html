@@ -1,0 +1,250 @@
+{% extends "base.html" %}
+
+{% block title %}Leaderboard - BoostBuster{% endblock %}
+
+{% block content %}
+<div class="leaderboard-page">
+    <div class="container">
+        <h1 class="page-title">Most Boosted Players</h1>
+        <p class="page-subtitle">Players ranked by boost score across all regions</p>
+        
+        <div class="region-tabs">
+            <button class="region-tab active" data-region="global">Global</button>
+            <button class="region-tab" data-region="euw1">EUW</button>
+            <button class="region-tab" data-region="na1">NA</button>
+            <button class="region-tab" data-region="kr">KR</button>
+            <button class="region-tab" data-region="eun1">EUNE</button>
+            <button class="region-tab" data-region="br1">BR</button>
+            <button class="region-tab" data-region="jp1">JP</button>
+        </div>
+        
+        <div class="leaderboard-full" id="leaderboardFull">
+            <div class="loading">Loading leaderboard...</div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentRegion = 'global';
+
+async function loadFullLeaderboard(region = 'global') {
+    const container = document.getElementById('leaderboardFull');
+    container.innerHTML = '<div class="loading">Loading...</div>';
+    
+    try {
+        const endpoint = region === 'global' 
+            ? '/api/leaderboard/global?limit=100'
+            : `/api/leaderboard/${region}?limit=100`;
+        
+        const response = await fetch(endpoint);
+        const data = await response.json();
+        
+        if (data.success) {
+            renderFullLeaderboard(data.players);
+        } else {
+            container.innerHTML = '<div class="error">Failed to load leaderboard</div>';
+        }
+    } catch (error) {
+        container.innerHTML = '<div class="error">Error loading leaderboard</div>';
+    }
+}
+
+function renderFullLeaderboard(players) {
+    const container = document.getElementById('leaderboardFull');
+    
+    if (players.length === 0) {
+        container.innerHTML = '<div class="empty-state">No players analyzed yet</div>';
+        return;
+    }
+    
+    const html = `
+        <div class="leaderboard-table">
+            ${players.map((player, index) => `
+                <a href="/player/${player.game_name}/${player.tag_line}" class="leaderboard-row">
+                    <div class="rank-cell">
+                        ${index < 3 
+                            ? `<div class="rank-badge rank-${index + 1}">#${index + 1}</div>`
+                            : `<div class="rank-number">#${index + 1}</div>`
+                        }
+                    </div>
+                    <div class="player-cell">
+                        <div class="player-avatar">
+                            <img src="https://ddragon.leagueoflegends.com/cdn/14.23.1/img/profileicon/${player.profile_icon_id || 29}.png" 
+                                 alt="${player.game_name}">
+                        </div>
+                        <div class="player-details">
+                            <div class="player-name">${player.game_name}#${player.tag_line}</div>
+                            <div class="player-meta">${player.tier || 'Unranked'} ${player.rank || ''} • ${player.region}</div>
+                        </div>
+                    </div>
+                    <div class="stats-cell">
+                        <div class="stat-group">
+                            <span class="stat-label">WR:</span>
+                            <span class="stat-value">${player.winrate}%</span>
+                        </div>
+                        <div class="stat-group">
+                            <span class="stat-label">Games:</span>
+                            <span class="stat-value">${player.wins + player.losses}</span>
+                        </div>
+                    </div>
+                    <div class="score-cell">
+                        <div class="boost-score score-${getScoreClass(player.boost_score)}">
+                            ${player.boost_score}
+                        </div>
+                    </div>
+                </a>
+            `).join('')}
+        </div>
+    `;
+    
+    container.innerHTML = html;
+}
+
+function getScoreClass(score) {
+    if (score < 30) return 'low';
+    if (score < 60) return 'medium';
+    return 'high';
+}
+
+// Region tabs
+document.querySelectorAll('.region-tab').forEach(tab => {
+    tab.addEventListener('click', function() {
+        document.querySelectorAll('.region-tab').forEach(t => t.classList.remove('active'));
+        this.classList.add('active');
+        currentRegion = this.dataset.region;
+        loadFullLeaderboard(currentRegion);
+    });
+});
+
+// Load initial leaderboard
+loadFullLeaderboard('global');
+</script>
+<style>
+.leaderboard-page {
+    padding: var(--spacing-xl) 0;
+}
+
+.page-title {
+    font-size: 2.5rem;
+    font-weight: 700;
+    text-align: center;
+    margin-bottom: var(--spacing-sm);
+}
+
+.page-subtitle {
+    text-align: center;
+    color: var(--gray);
+    margin-bottom: var(--spacing-xl);
+}
+
+.leaderboard-full {
+    background: var(--dark-light);
+    border-radius: var(--radius-lg);
+    padding: var(--spacing-lg);
+    border: 1px solid var(--dark-lighter);
+}
+
+.leaderboard-table {
+    display: flex;
+    flex-direction: column;
+    gap: var(--spacing-sm);
+}
+
+.leaderboard-row {
+    display: grid;
+    grid-template-columns: 80px 1fr 200px 120px;
+    gap: var(--spacing-md);
+    align-items: center;
+    padding: var(--spacing-md);
+    background: var(--dark);
+    border-radius: var(--radius-md);
+    text-decoration: none;
+    color: var(--white);
+    transition: all 0.2s;
+}
+
+.leaderboard-row:hover {
+    background: var(--dark-lighter);
+    transform: translateX(4px);
+}
+
+.rank-cell {
+    text-align: center;
+}
+
+.rank-number {
+    font-weight: 600;
+    font-size: 1.125rem;
+    color: var(--gray);
+}
+
+.player-cell {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-md);
+}
+
+.player-avatar {
+    width: 50px;
+    height: 50px;
+    border-radius: 50%;
+    overflow: hidden;
+}
+
+.player-avatar img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+.player-details {
+    flex: 1;
+}
+
+.player-meta {
+    color: var(--gray);
+    font-size: 0.875rem;
+}
+
+.stats-cell {
+    display: flex;
+    gap: var(--spacing-lg);
+}
+
+.stat-group {
+    text-align: center;
+}
+
+.stat-label {
+    color: var(--gray);
+    font-size: 0.875rem;
+}
+
+.stat-value {
+    font-weight: 600;
+    margin-left: var(--spacing-xs);
+}
+
+.score-cell {
+    text-align: right;
+}
+
+@media (max-width: 768px) {
+    .leaderboard-row {
+        grid-template-columns: 1fr;
+        gap: var(--spacing-sm);
+        text-align: center;
+    }
+    
+    .player-cell {
+        flex-direction: column;
+    }
+    
+    .stats-cell {
+        justify-content: center;
+    }
+}
+</style>
+{% endblock %}
